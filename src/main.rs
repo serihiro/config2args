@@ -112,15 +112,18 @@ fn convert_vec_to_string_vec(vec: &[Value]) -> Vec<String> {
 
 fn eval_as_tera_template(template_string: &str, multiple_line: bool) -> anyhow::Result<String> {
     let context = tera::Context::new();
-    let output = tera::Tera::one_off(template_string, &context, true)?;
     if !multiple_line {
-        return Ok(output);
+        return Ok(tera::Tera::one_off(template_string, &context, true)?);
     }
 
-    // Render once so setup directives can define variables for later options.
-    // Omit continuations for directives that produced no output.
+    // Tera's {%- and -%} trim whitespace, including the newline in a shell
+    // continuation. Keep boundaries opaque until the whole template has
+    // rendered so setup directives can still define variables across options.
+    // A NUL cannot occur in a shell argument.
+    let template = template_string.replace(CONTINUATION, "\0");
+    let output = tera::Tera::one_off(&template, &context, true)?;
     Ok(output
-        .split(CONTINUATION)
+        .split('\0')
         .filter(|arg| !arg.trim().is_empty())
         .collect::<Vec<_>>()
         .join(CONTINUATION))
@@ -180,6 +183,16 @@ mod tests {
         assert_eq!(
             eval_as_tera_template(&raw_string, true).unwrap(),
             "-a 42 \\\n-b 2"
+        );
+    }
+
+    #[test]
+    fn multiple_line_preserves_boundaries_around_trimmed_tera_directives() {
+        let config = json!({"a": 1, "_setup": "{%- set n = 2 -%}", "b": "{{ n }}"});
+        let raw = generate_args_string(&config, true);
+        assert_eq!(
+            eval_as_tera_template(&raw, true).unwrap(),
+            format!("-a 1{CONTINUATION}-b 2")
         );
     }
 
