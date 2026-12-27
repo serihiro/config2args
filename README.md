@@ -18,6 +18,19 @@ $ config2args test.json
 --key1 1 --key2 hello --key3 2 3 4 --key4 1.4 --key5 -a b
 ```
 
+Pass multiple files to append their arguments in the order given. Repeated
+flags are preserved. Only files ending in `.tera` are rendered as templates.
+If a file fails, the command reports its path without printing partial output.
+
+```sh
+$ cat first.json
+{"a": 1, "b": 2}
+$ cat second.json
+{"c": 3, "d": 4}
+$ config2args first.json second.json
+-a 1 -b 2 -c 3 -d 4
+```
+
 # How to install
 cargo >= `1.32.0` is required. Using [rustup](https://rustup.rs/) is a good way to install rust build tools.
 
