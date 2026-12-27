@@ -1,3 +1,4 @@
+use anyhow::Context;
 use serde_json::Value;
 #[cfg(test)]
 use serde_json::json;
@@ -12,24 +13,29 @@ fn main() -> anyhow::Result<()> {
         std::process::exit(1);
     }
 
-    let config_file_path = &args[0];
-    let config = parse_json_file(config_file_path)?;
-
-    let raw_string = generate_args_string(&config, None);
-
-    let is_tera_template = config_file_path.ends_with(".tera");
-    if is_tera_template {
-        let result = eval_as_tera_template(&raw_string)?;
-        println!("{result}");
-    } else {
-        println!("{raw_string}");
+    let mut parts = Vec::new();
+    for path in args {
+        let part = file_args(&path).with_context(|| format!("Failed to process {path}"))?;
+        if !part.is_empty() {
+            parts.push(part);
+        }
     }
-
+    println!("{}", parts.join(" "));
     Ok(())
 }
 
+fn file_args(path: &str) -> anyhow::Result<String> {
+    let config = parse_json_file(path)?;
+    let raw = generate_args_string(&config, None);
+    if path.ends_with(".tera") {
+        eval_as_tera_template(&raw)
+    } else {
+        Ok(raw)
+    }
+}
+
 fn show_usage() {
-    println!("usage: config2args /path/to/config.json");
+    println!("usage: config2args /path/to/config.json [more-configs...]");
 }
 
 fn parse_json_file(file_path: &str) -> anyhow::Result<Value> {
