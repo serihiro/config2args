@@ -35,6 +35,21 @@ $ cargo build --release
 ```
 
 # Features
+## Print one option per line
+Pass `--multiple_line` to separate options with a space, a backslash and a newline.
+Array values stay on the same line as their option.
+
+```sh
+$ cat config.json
+{"a": 1, "b": 2, "c": 3}
+$ config2args config.json --multiple_line
+-a 1 \
+-b 2 \
+-c 3
+```
+
+Use the default single-line output for shell command substitution.
+
 ## Supports JSON file as a config file 
 - YAML may be supported in the future ?
 
